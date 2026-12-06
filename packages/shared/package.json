@@ -1,0 +1,15 @@
+{
+  "name": "@omgtv/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared protocol types, limits and validation for OMGTV",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./schemas": "./src/schemas.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
