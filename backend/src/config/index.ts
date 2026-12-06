@@ -6,6 +6,7 @@ export type LogLevel = z.infer<typeof logLevelSchema>;
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  HOST: z.string().default("0.0.0.0"),
   LOG_LEVEL: logLevelSchema.default("info"),
   WEB_ORIGINS: z.string().default("http://localhost:3000"),
   TRUST_PROXY: z
@@ -44,6 +45,7 @@ function splitUrls(value: string | undefined): string[] {
 export interface ServerConfig {
   nodeEnv: "development" | "test" | "production";
   port: number;
+  host: string;
   logLevel: LogLevel;
   webOrigins: string[];
   trustProxy: boolean;
@@ -95,6 +97,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const config: ServerConfig = {
     nodeEnv: data.NODE_ENV,
     port: data.PORT,
+    host: data.HOST,
     logLevel: data.LOG_LEVEL,
     webOrigins,
     trustProxy: data.TRUST_PROXY,

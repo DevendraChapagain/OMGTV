@@ -6,11 +6,11 @@ import express, { type NextFunction, type Request, type Response } from "express
 import helmet from "helmet";
 
 import type { ServerConfig } from "./config";
-import { createLogger, type Logger } from "./logger";
-import { ModerationService } from "./moderation";
-import { SlidingWindowLimiter } from "./rate-limit";
-import { createRealtimeServer, type RealtimeServer } from "./realtime";
-import { buildIceConfig } from "./rtc";
+import { createLogger, type Logger } from "./utils/logger";
+import { ModerationService } from "./services/moderation";
+import { SlidingWindowLimiter } from "./middleware/rate-limit";
+import { createRealtimeServer, type RealtimeServer } from "./sockets/realtime";
+import { buildIceConfig } from "./webrtc/rtc";
 import { hashIp } from "./utils";
 
 export interface AppInstance {
@@ -72,13 +72,16 @@ export function createApp(options: CreateAppOptions): AppInstance {
   }, 60_000);
   limiterPruneTimer.unref();
 
-  app.get("/healthz", (_request, response) => {
+  const healthHandler = (_request: Request, response: Response) => {
     response.set("Cache-Control", "no-store").json({
       status: "ok",
       uptimeSeconds: Math.round(process.uptime()),
       ...realtime.getStats(),
     });
-  });
+  };
+
+  app.get("/health", healthHandler);
+  app.get("/healthz", healthHandler);
 
   app.get("/rtc-config", (request, response) => {
     const ipKey = hashIp(request.ip ?? "unknown");

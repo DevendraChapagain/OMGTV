@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { signalingApiUrl } from "@/lib/signaling";
+import { apiUrl } from "@/lib/signaling";
 
 const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   {
@@ -23,7 +23,7 @@ let cache: CacheEntry | null = null;
 async function loadIceServers(): Promise<RTCIceServer[]> {
   if (cache && cache.expiresAt > Date.now()) return cache.servers;
 
-  const response = await fetch(signalingApiUrl("/rtc-config"), {
+  const response = await fetch(apiUrl("/rtc-config"), {
     cache: "no-store",
   });
 

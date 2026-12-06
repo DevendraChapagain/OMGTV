@@ -5,7 +5,7 @@ import { build } from "esbuild";
 const require = createRequire(import.meta.url);
 
 await build({
-  entryPoints: ["src/index.ts"],
+  entryPoints: ["src/server.ts"],
   outfile: "dist/index.js",
   bundle: true,
   platform: "node",

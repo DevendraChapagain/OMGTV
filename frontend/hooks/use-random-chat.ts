@@ -27,7 +27,7 @@ import { LIMITS } from "@omgtv/shared/types";
 import { matchFiltersSchema } from "@omgtv/shared/schemas";
 
 import { getOrCreateClientToken } from "@/lib/client-token";
-import { getSignalingUrl } from "@/lib/signaling";
+import { getSocketUrl } from "@/lib/signaling";
 
 const FILTERS_STORAGE_KEY = "omgtv:filters";
 const FILTERS_EVENT = "omgtv:filters-change";
@@ -176,7 +176,7 @@ export function useRandomChat({ mode }: { mode: Mode }): UseRandomChatResult {
   useEffect(() => {
     hadConnectedRef.current = false;
 
-    const client = io(getSignalingUrl(), {
+    const client = io(getSocketUrl(), {
       autoConnect: false,
       transports: ["websocket", "polling"],
       tryAllTransports: true,

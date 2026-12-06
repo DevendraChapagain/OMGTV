@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Mode, ReportReason } from "@omgtv/shared/types";
 
-import type { ServerConfig } from "./config";
-import type { Logger } from "./logger";
+import type { ServerConfig } from "../config";
+import type { Logger } from "../utils/logger";
 
 export interface ReportInput {
   mode: Mode;

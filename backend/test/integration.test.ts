@@ -26,6 +26,7 @@ let connectedClients: ClientSocket[] = [];
 const config: ServerConfig = {
   nodeEnv: "test",
   port: 0,
+  host: "127.0.0.1",
   logLevel: "error",
   webOrigins: ["http://localhost:3000"],
   trustProxy: false,

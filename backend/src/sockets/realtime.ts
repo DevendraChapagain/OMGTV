@@ -26,20 +26,20 @@ import type {
   SessionDescriptionPayload,
 } from "@omgtv/shared/types";
 
-import { BlockStore } from "./blocks";
-import type { ServerConfig } from "./config";
-import type { Logger } from "./logger";
-import { MatchmakingQueue, type QueueEntry } from "./matchmaking";
-import type { ModerationService } from "./moderation";
-import { RiskTracker } from "./risk";
-import { SlidingWindowLimiter } from "./rate-limit";
+import { BlockStore } from "../services/blocks";
+import type { ServerConfig } from "../config";
+import type { Logger } from "../utils/logger";
+import { MatchmakingQueue, type QueueEntry } from "../matching/matchmaking";
+import type { ModerationService } from "../services/moderation";
+import { RiskTracker } from "../services/risk";
+import { SlidingWindowLimiter } from "../middleware/rate-limit";
 import {
   hashClientToken,
   hashIp,
   normalizeCode,
   randomAlias,
   shortRef,
-} from "./utils";
+} from "../utils";
 
 interface InterServerEvents {}
 

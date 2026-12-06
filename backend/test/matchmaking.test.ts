@@ -4,7 +4,7 @@ import {
   filtersAreCompatible,
   MatchmakingQueue,
   type QueueEntry,
-} from "../src/matchmaking";
+} from "../src/matching/matchmaking";
 
 function entry(
   sessionId: string,

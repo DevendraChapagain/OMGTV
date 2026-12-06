@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 
-import type { ServerConfig } from "./config";
+import type { ServerConfig } from "../config";
 
 export interface IceServerConfig {
   urls: string[];

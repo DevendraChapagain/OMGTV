@@ -4,21 +4,26 @@
   "private": true,
   "description": "Anonymous random video and text chat platform",
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "frontend",
+    "backend",
+    "shared"
   ],
   "engines": {
     "node": ">=20.19.0"
   },
   "scripts": {
-    "dev": "concurrently -n web,signal -c cyan,magenta \"npm:dev:web\" \"npm:dev:server\"",
-    "dev:web": "npm run dev --workspace @omgtv/web",
-    "dev:server": "npm run dev --workspace @omgtv/server",
-    "build": "npm run build --workspace @omgtv/server && npm run build --workspace @omgtv/web",
-    "typecheck": "npm run typecheck --workspace @omgtv/server && npm run typecheck --workspace @omgtv/web",
-    "lint": "npm run lint --workspace @omgtv/web",
-    "test": "npm run test --workspace @omgtv/server",
-    "start:server": "npm run start --workspace @omgtv/server"
+    "dev": "concurrently -n frontend,backend -c cyan,magenta \"npm:dev:frontend\" \"npm:dev:backend\"",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "typecheck:frontend": "npm --prefix frontend run typecheck",
+    "typecheck:backend": "npm --prefix backend run typecheck",
+    "test": "npm --prefix backend run test",
+    "start:backend": "npm --prefix backend run start"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",

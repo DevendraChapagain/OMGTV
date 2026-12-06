@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import { createApp } from "./app";
 import { loadConfig, type ServerConfig } from "./config";
-import { createLogger } from "./logger";
+import { createLogger } from "./utils/logger";
 
 function main(): void {
   let config: ServerConfig;
@@ -36,9 +36,10 @@ function main(): void {
     );
   }
 
-  const httpServer = app.httpServer.listen(config.port, () => {
+  const httpServer = app.httpServer.listen(config.port, config.host, () => {
     logger.info("signaling server listening", {
       port: config.port,
+      host: config.host,
       env: config.nodeEnv,
       origins: config.webOrigins,
     });

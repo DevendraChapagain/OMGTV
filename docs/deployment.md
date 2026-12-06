@@ -1,41 +1,58 @@
 # Deployment
 
-OMGTV has two deployable pieces:
+OMGTV has two independently deployable pieces:
 
-1. The Next.js web app in `apps/web`.
-2. The Socket.IO signaling server in `apps/server`.
+1. The Next.js web app in `frontend` (deploy to Vercel).
+2. The Socket.IO signaling server in `backend` (deploy to Render or any long-lived Node host).
 
-The web app is static-friendly and can run on Vercel. The signaling server needs a long-lived Node process with WebSocket support. Serverless functions are not a good fit for Socket.IO matchmaking.
+The web app is static-friendly. The signaling server needs a long-lived Node process with WebSocket support. Serverless functions are not a good fit for Socket.IO matchmaking.
 
-## 1. Signaling server
+`shared` is a workspace package consumed by both apps. The whole repository is checked out in both deployments; each app installs its own dependencies from its root directory.
 
-### Node host (Railway, Render, Fly.io, VPS)
+## 1. Frontend on Vercel
 
-Build command:
+| Setting | Value |
+| --- | --- |
+| Root Directory | `frontend` |
+| Framework Preset | Next.js |
+| Build Command | `npm run build` |
+| Install Command | `npm install` |
+| Output Directory | `.next` (default) |
 
-```bash
-npm ci
-npm run build --workspace @omgtv/server
+Environment variables (Project Settings → Environment Variables):
+
+```dotenv
+NEXT_PUBLIC_SITE_URL=https://your-web-domain.example
+NEXT_PUBLIC_SOCKET_URL=https://your-backend.onrender.com
+NEXT_PUBLIC_API_URL=https://your-backend.onrender.com
+NEXT_PUBLIC_CONTACT_EMAIL=safety@your-domain.example
+NEXT_PUBLIC_ICE_TRANSPORT_POLICY=
 ```
 
-Start command:
+- `NEXT_PUBLIC_SOCKET_URL` is the backend origin (no trailing slash).
+- Leave `NEXT_PUBLIC_SOCKET_URL` empty only if you reverse-proxy `/socket.io` and `/rtc-config` on the Vercel domain.
+- Never put backend secrets in `NEXT_PUBLIC_*` variables.
+- Do not run Socket.IO on Vercel: the backend must be the Render service.
 
-```bash
-node apps/server/dist/index.js
-```
+## 2. Backend on Render
 
-Health check:
+Create a **Web Service** from the repository:
 
-```text
-GET /healthz
-```
+| Setting | Value |
+| --- | --- |
+| Root Directory | `backend` |
+| Runtime | Node |
+| Build Command | `npm install && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/health` |
 
-Set the environment variables from `apps/server/.env.example`. At minimum:
+The server binds `HOST` (default `0.0.0.0`) and `PORT` (Render injects `PORT`).
+
+Environment variables:
 
 ```dotenv
 NODE_ENV=production
-PORT=4000
-WEB_ORIGINS=https://your-web-domain.example
+WEB_ORIGINS=https://your-frontend.vercel.app
 TRUST_PROXY=true
 STUN_URLS=stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478
 TURN_URLS=turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp,turns:turn.example.com:5349?transport=tcp
@@ -43,43 +60,34 @@ TURN_SECRET=replace-with-a-long-random-secret
 MODERATION_TOKEN=replace-with-a-long-random-token
 ```
 
-Only set `TRUST_PROXY=true` when a trusted proxy sits in front of the server and supplies forwarded client IPs.
+- `WEB_ORIGINS` is the CORS/Socket.IO allowlist. Include every frontend origin, comma-separated.
+- Only set `TRUST_PROXY=true` when Render's proxy supplies forwarded client IPs (it does on Render).
+- TURN credentials are generated on the backend and never exposed as permanent secrets.
 
-### Docker
+Health check:
+
+```text
+GET /health
+```
+
+`/healthz` is kept as an alias.
+
+A `render.yaml` blueprint is included at the repository root.
+
+### Docker alternative
 
 From the repository root:
 
 ```bash
-docker build -f apps/server/Dockerfile -t omgtv-signal .
-docker run --env-file apps/server/.env -p 4000:4000 omgtv-signal
+docker build -f backend/Dockerfile -t omgtv-signal .
+docker run --env-file backend/.env -p 4000:4000 omgtv-signal
 ```
 
 ### Scaling
 
-Matchmaking, sessions, blocks, rate limits, and in-memory reports are process-local. Run one signaling instance. If you need horizontal scaling, add a shared Socket.IO adapter (for example Redis) and move matchmaking, blocks, and risk state to shared storage. That work is not included.
+Matchmaking, sessions, blocks, rate limits, and in-memory reports are process-local. Run one signaling instance. For horizontal scaling, add a shared Socket.IO adapter (for example Redis) and move matchmaking, blocks, and risk state to shared storage. That work is not included.
 
-## 2. Web app on Vercel
-
-- Import the repository into Vercel.
-- Set the project root to the repository root.
-- Set the framework preset to Next.js.
-- Set the app directory to `apps/web` if your Vercel project settings require it.
-- Build command: `npm run build --workspace @omgtv/web`
-- Install command: `npm ci`
-- Output directory: leave the Next.js default.
-
-Environment variables:
-
-```dotenv
-NEXT_PUBLIC_SIGNALING_URL=https://signal.your-domain.example
-NEXT_PUBLIC_SITE_URL=https://your-web-domain.example
-NEXT_PUBLIC_CONTACT_EMAIL=safety@your-domain.example
-NEXT_PUBLIC_ICE_TRANSPORT_POLICY=
-```
-
-If you leave `NEXT_PUBLIC_SIGNALING_URL` empty, the browser will use the web origin. In that case, reverse-proxy both `/socket.io` and `/rtc-config` to the signaling server.
-
-## 3. Reverse proxy
+## 3. Reverse proxy (optional)
 
 Example nginx location blocks for a same-origin deployment:
 
@@ -121,8 +129,7 @@ Recommended production settings:
 
 1. Create a Supabase project.
 2. Run [supabase.sql](supabase.sql) in the SQL editor.
-3. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the signaling server.
-4. Keep the service role key server-side only.
+3. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the backend.
 
 Reports contain the report reason, optional details, mode, timestamp, and pseudonymous session references. They never contain chat transcripts.
 
@@ -130,11 +137,12 @@ Reports contain the report reason, optional details, mode, timestamp, and pseudo
 
 - [ ] HTTPS and WSS enabled for web and signaling.
 - [ ] `WEB_ORIGINS` contains only real production origins.
+- [ ] `NEXT_PUBLIC_SOCKET_URL` points at the deployed backend.
 - [ ] TURN configured and tested outside localhost.
 - [ ] `MODERATION_TOKEN` set to a long random value.
 - [ ] Supabase table created and RLS locked down if reports are persisted.
-- [ ] Health checks and restart policy configured.
+- [ ] Health checks and restart policy configured (`/health`).
 - [ ] Log aggregation configured without logging message contents or secrets.
-- [ ] Privacy, terms, and guidelines pages updated with the operator’s contact details.
+- [ ] Privacy, terms, and guidelines pages updated with the operator's contact details.
 - [ ] Manual camera/mic tests completed on desktop and mobile.
 - [ ] Load and abuse testing completed for the expected audience.

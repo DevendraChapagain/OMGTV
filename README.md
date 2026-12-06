@@ -1,112 +1,124 @@
 # OMGTV
 
-Anonymous random video and text chat. No account, no profile, no stored conversations. Visitors are matched one-to-one in real time, can skip instantly, and can report or block without exposing identities.
+Anonymous random video and text chat with multiplayer games. No account, no profile, no stored conversations. Visitors are matched one-to-one in real time, can skip instantly, and can report or block without exposing identities.
 
-This repository is a complete monorepo: a Next.js web app, a Node.js/Socket.IO signaling server, and shared protocol validation.
+The repository is a monorepo with a **frontend** (Next.js), a **backend** (Express + Socket.IO signaling), and **shared** protocol types:
 
-## What it does
-
-- Random one-to-one video chat with WebRTC, in-call text chat, and emoji
-- Random one-to-one text chat with typing indicators and emoji
-- Video or text mode selection before starting
-- Self-reported gender plus gender, language, and country preferences
-- Nepal and Nepali options
-- Instant next-stranger, leave, report, and block controls
-- Camera/mic permission flow with device toggles and camera switching
-- Responsive, accessible UI with light/dark themes
-- Rate limits, connection limits, payload validation, and abuse heuristics
-- Optional Supabase persistence for abuse reports
-- Optional TURN relay with Coturn REST credentials
-- Health, ICE config, and token-protected moderation endpoints
-
-## What it does not do
-
-- It does not record video, audio, or text conversations.
-- It does not require or create user accounts.
-- It does not pre-screen every participant or guarantee safety.
-- It does not make anyone fully anonymous. WebRTC can expose network-level information to a peer unless relay mode is forced, and the other person can always record their screen.
-- It does not store chat transcripts, so moderation cannot review conversations that were not reported.
-
-## Stack
-
-| Layer | Technology |
-| --- | --- |
-| Web | Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4 |
-| UI | shadcn-style Radix primitives, Lucide icons, Sonner |
-| Signaling | Node.js, Express 5, Socket.IO 4 |
-| Media | WebRTC, STUN, Coturn-compatible TURN |
-| Validation | Zod 4 schemas shared by client and server |
-| Reports | Supabase (optional) or bounded in-memory buffer |
-| Tests | Vitest unit and Socket.IO integration tests |
-
-## Project layout
-
-```
-apps/
-  web/       Next.js frontend
-  server/    Socket.IO signaling and matchmaking server
-packages/
-  shared/    Shared event types, limits, and Zod schemas
-docs/        Deployment, Coturn, and Supabase setup
+```text
+omg-tv/
+├── frontend/                     Next.js web app (deploy: Vercel)
+│   ├── app/                      Routes, layout, global styles
+│   ├── components/               UI, chat, games, landing sections
+│   ├── hooks/                    Socket.IO, WebRTC, games, ICE
+│   ├── lib/                      Backend client, peer labels, options
+│   ├── public/                   (not present yet - add static assets here)
+│   ├── next.config.ts
+│   ├── tsconfig.json
+│   └── .env.example
+├── backend/                      Node.js signaling server (deploy: Render)
+│   ├── src/
+│   │   ├── server.ts             Entry point (bind, graceful shutdown)
+│   │   ├── app.ts                Express app: health, RTC config, reports
+│   │   ├── config/               Environment schema
+│   │   ├── sockets/realtime.ts   Socket.IO events, sessions, relay
+│   │   ├── matching/matchmaking.ts
+│   │   ├── webrtc/rtc.ts          STUN/TURN configuration
+│   │   ├── services/             Blocks, risk, moderation
+│   │   ├── middleware/           Rate limiting
+│   │   └── utils/                Logger, hashing, aliases
+│   ├── test/                     Vitest unit + Socket.IO integration tests
+│   ├── build.mjs                 esbuild production bundle
+│   ├── Dockerfile
+│   ├── tsconfig.json
+│   └── .env.example
+├── shared/                       Protocol types + Zod validation
+│   ├── src/types.ts
+│   ├── src/schemas.ts
+│   └── src/index.ts
+├── docs/                         Deployment, Coturn, Supabase
+├── render.yaml                   Render blueprint for the backend
+└── package.json                  Workspace root + convenience scripts
 ```
 
-## Quick start
+## Requirements
 
-Requirements: Node.js 20.19 or newer and npm.
+- Node.js **20.19 or newer**
+- npm (the repo uses npm workspaces and a single root `package-lock.json`)
+
+## Installation
 
 ```powershell
-npm.cmd install
-Copy-Item apps/server/.env.example apps/server/.env
-Copy-Item apps/web/.env.example apps/web/.env.local
-npm.cmd run dev
+npm install
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env.local
 ```
 
-Open `http://localhost:3000`. The signaling server listens on `http://localhost:4000`.
-
-Camera and microphone access requires a secure context. `localhost` is treated as secure; a LAN IP over plain HTTP is not. Use HTTPS or a tunnel when testing from another device.
-
-### Useful commands
+Both apps depend on `shared` through `file:../shared`, so each can also be installed on its own:
 
 ```powershell
-npm.cmd run dev          # web + signaling server
-npm.cmd run dev:web      # web only
-npm.cmd run dev:server   # signaling only
-npm.cmd run typecheck
-npm.cmd run lint
-npm.cmd test
-npm.cmd run build
-npm.cmd run start:server
+npm install --prefix frontend
+npm install --prefix backend
 ```
 
-On systems where `npm.ps1` is blocked by PowerShell execution policy, keep using `npm.cmd`.
+## Local development
+
+```powershell
+npm run dev            # frontend + backend together
+npm run dev:frontend   # web only
+npm run dev:backend    # signaling only
+```
+
+- Frontend: `http://localhost:3000` (Next.js picks the next free port if 3000 is busy)
+- Backend: `http://localhost:4000` (`PORT` in `backend/.env`)
+- Health check: `http://localhost:4000/health`
+
+`NEXT_PUBLIC_SOCKET_URL` must point at the backend origin. If the frontend ends up on a different port than `WEB_ORIGINS` allows, add that origin to `backend/.env`.
+
+### Other scripts
+
+```powershell
+npm run build            # backend bundle + frontend production build
+npm run build:frontend
+npm run build:backend
+npm run typecheck
+npm run typecheck:frontend
+npm run typecheck:backend
+npm run lint
+npm test
+npm run start:backend
+```
 
 ## Configuration
 
-### Web (`apps/web/.env.local`)
+### Frontend (`frontend/.env.local`, Vercel env vars)
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SIGNALING_URL` | No | Socket.IO server URL, no trailing slash. Defaults to `http://localhost:4000` in development. Leave empty when `/socket.io` and `/rtc-config` are reverse-proxied on the web origin. |
-| `NEXT_PUBLIC_SITE_URL` | Production | Public URL used for canonical metadata. |
+| `NEXT_PUBLIC_SITE_URL` | Production | Public URL of the web app, used for canonical metadata. |
+| `NEXT_PUBLIC_SOCKET_URL` | Yes* | Backend origin for Socket.IO (no trailing slash). |
+| `NEXT_PUBLIC_API_URL` | No | Backend HTTP origin. Defaults to `NEXT_PUBLIC_SOCKET_URL`. |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | No | Contact address shown on policy pages. |
-| `NEXT_PUBLIC_ICE_TRANSPORT_POLICY` | No | Set to `relay` to force all media through TURN. Requires working TURN; hides direct network paths from peers. |
+| `NEXT_PUBLIC_ICE_TRANSPORT_POLICY` | No | `relay` forces media through TURN. |
 
-### Signaling server (`apps/server/.env`)
+\* Leave `NEXT_PUBLIC_SOCKET_URL` empty only when `/socket.io` and `/rtc-config` are reverse-proxied on the web origin. Only `NEXT_PUBLIC_*` values reach the browser - never put secrets there.
+
+### Backend (`backend/.env`, Render env vars)
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `NODE_ENV` | `development` | `development`, `test`, or `production`. |
-| `PORT` | `4000` | HTTP/WebSocket port. |
+| `PORT` | `4000` | HTTP/WebSocket port (Render provides it). |
+| `HOST` | `0.0.0.0` | Interface to bind. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |
-| `WEB_ORIGINS` | `http://localhost:3000` | Comma-separated allowed browser origins. |
-| `TRUST_PROXY` | `false` | Set `true` only behind a trusted reverse proxy. |
+| `WEB_ORIGINS` | `http://localhost:3000` | Comma-separated allowed browser origins (CORS + Socket.IO). |
+| `TRUST_PROXY` | `false` | `true` behind Render/nginx so client IPs are read correctly. |
 | `STUN_URLS` | Google + Cloudflare STUN | Comma-separated STUN URLs. |
 | `TURN_URLS` | empty | Comma-separated TURN URLs. |
-| `TURN_USERNAME` / `TURN_CREDENTIAL` | empty | Static TURN credentials for local development only. |
-| `TURN_SECRET` | empty | Coturn REST shared secret. Preferred in production. |
+| `TURN_USERNAME` / `TURN_CREDENTIAL` | empty | Static TURN credentials (local development only). |
+| `TURN_SECRET` | empty | Coturn REST shared secret (preferred in production). |
 | `TURN_TTL_SECONDS` | `3600` | Lifetime of generated TURN credentials. |
-| `MODERATION_TOKEN` | empty | Bearer token for `GET /internal/reports`. Endpoint disabled when empty. Minimum 16 characters. |
-| `CONNECTION_RATE_LIMIT_PER_MINUTE` | `20` | New connections allowed per hashed IP per minute. |
+| `MODERATION_TOKEN` | empty | Bearer token for `GET /internal/reports`. Minimum 16 chars. |
+| `CONNECTION_RATE_LIMIT_PER_MINUTE` | `20` | New connections per hashed IP per minute. |
 | `MAX_CONNECTIONS_PER_IP` | `5` | Concurrent connections per hashed IP. |
 | `SESSION_STALE_MS` | `90000` | Heartbeat staleness threshold. |
 | `MAX_QUEUE_SIZE` | `10000` | Total queued users across both modes. |
@@ -115,65 +127,73 @@ On systems where `npm.ps1` is blocked by PowerShell execution policy, keep using
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY`, `TURN_SECRET`, or `MODERATION_TOKEN` to the browser.
 
-## How matching works
+## Backend HTTP API
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/health` | Health + uptime + connection stats (`/healthz` is an alias). |
+| GET | `/rtc-config` | STUN/TURN ICE servers (short-lived TURN credentials). |
+| GET | `/internal/reports?limit=50` | Stored abuse reports. Requires `Authorization: Bearer <MODERATION_TOKEN>`. |
+| - | `/socket.io` | Socket.IO endpoint (WebSocket with polling fallback). |
+
+## Socket.IO protocol
+
+The typed contract lives in `shared/src/types.ts` and is validated with Zod in `shared/src/schemas.ts`.
+
+Client → server: `queue:join`, `queue:leave`, `match:skip`, `match:leave`, `match:block`, `report:user`, `rtc:offer`, `rtc:answer`, `rtc:ice`, `chat:message`, `chat:typing`, `game:event`, `session:heartbeat`.
+
+Server → client: `match:found`, `peer:left`, `rtc:offer`, `rtc:answer`, `rtc:ice`, `chat:message`, `chat:typing`, `game:event`, `session:warning`.
+
+The server only relays signaling, chat, and game events between two matched sockets. Payload sizes, event shapes, and rates are validated.
+
+## WebRTC architecture
+
+1. Both browsers connect to the backend over Socket.IO.
+2. After matching, the initiator sends an SDP offer through the server; the peer answers; both exchange ICE candidates.
+3. The server relays signaling only - media flows peer-to-peer (or through TURN), encrypted with DTLS-SRTP.
+4. ICE servers come from `/rtc-config`. Static TURN credentials and `TURN_SECRET` stay on the backend; generated credentials are short-lived.
+5. Media and text are independent: a connected socket does not mean a connected video call. The UI tracks chat connection, match phase, and call status separately (`connecting`, `connected`, `disconnected`, `failed`).
+
+WebRTC can reveal network-level IP information to a peer unless relay mode is forced. Set `NEXT_PUBLIC_ICE_TRANSPORT_POLICY=relay` and configure TURN to hide direct paths.
+
+## Multiplayer games
+
+Games run inside an active match: Tic-Tac-Toe, Rock Paper Scissors, Draw & Guess, and Would You Rather. Game events are relayed through the backend and applied with a deterministic reducer on both clients, so both sides stay in sync. Chess is not implemented yet.
+
+## Matching
 
 - Video and text queues are separate.
 - The longest-waiting compatible user is matched first.
 - A session cannot match itself, and two tabs sharing a client token cannot match each other.
-- Language and country filters are strict: if either side selects a value, both sides must select the same value.
-- Gender preferences are mutual: each side’s “looking for” choice must accept the other side’s self-reported gender. “Anyone” only constrains the other direction.
-- Blocks are stored in memory by hashed client token and prevent re-matching for the block TTL.
-- Sessions send a heartbeat every 20 seconds. Stale sessions are removed and their peers are notified.
+- Language and country filters are strict; gender preferences are mutual.
+- Blocks are stored in memory by hashed client token.
+- Sessions send a heartbeat every 20 seconds; stale sessions are removed and peers notified.
 
-## Deployment
-
-See [docs/deployment.md](docs/deployment.md) for Vercel + Node hosting, Docker, reverse proxy, TURN, and Supabase instructions.
-
-Highlights:
-
-- Deploy `apps/web` to Vercel with the repository root as the project root and `apps/web` as the app directory.
-- Deploy `apps/server` to any Node 20+ host, or build the included Dockerfile.
-- Set `WEB_ORIGINS` to the exact production web origin.
-- Configure TURN for production. STUN alone fails on many corporate, mobile, and restrictive networks.
-- The server keeps matchmaking, blocks, rate limits, and in-memory reports per process. Run a single signaling instance unless you add a shared Socket.IO adapter and external state.
-- Run the web app and signaling server over HTTPS/WSS in production.
-
-### Docker
-
-```powershell
-docker build -f apps/server/Dockerfile -t omgtv-signal .
-docker run --env-file apps/server/.env -p 4000:4000 omgtv-signal
-```
-
-## Moderation endpoint
-
-```http
-GET /internal/reports?limit=50
-Authorization: Bearer <MODERATION_TOKEN>
-```
-
-Returns stored reports with pseudonymous session references. Reports never include chat transcripts. When Supabase is not configured, reports are held in a bounded in-memory list and are lost on restart.
-
-## Security and privacy notes
+## Privacy and security notes
 
 - HTTPS/WSS, Helmet, restrictive browser permissions, and strict payload validation are enabled.
-- The server relays signaling messages only between active matches.
 - Peer socket IDs are never exposed; display aliases are random.
-- Chat messages are validated, length-limited, and rate-limited.
-- WebRTC media is encrypted in transit with DTLS-SRTP. Signaling is encrypted by HTTPS/WSS in production.
-- WebRTC may reveal network-level IP information to the peer. Set `NEXT_PUBLIC_ICE_TRANSPORT_POLICY=relay` and configure TURN to force relay.
+- No account or profile is created. A random pseudonymous client token lives in browser storage.
+- The service does not record or store video, audio, or chat transcripts.
 - Report and block actions are abuse controls, not a guarantee of safety.
 - The service is open to everyone; younger users should use it with a parent or guardian.
 
 ## Testing
 
 ```powershell
-npm.cmd run typecheck
-npm.cmd run lint
-npm.cmd test
-npm.cmd run build
+npm run typecheck
+npm run lint
+npm test
+npm run build
 ```
 
-The server test suite covers filter and gender compatibility, FIFO matching, self-match prevention, blocks, simultaneous matchmaking, signaling isolation, in-call chat during video, chat validation, rate limits, disconnects, reporting, and the moderation endpoint.
+The backend suite covers matching, filters, blocks, signaling isolation, chat and game relay, rate limits, disconnects, reports, and the moderation endpoint.
 
-Browser camera/microphone behavior, real TURN connectivity, and multi-device WebRTC still require manual testing on the target network.
+## Deployment
+
+- **Frontend → Vercel**: Root Directory `frontend`, framework Next.js, install `npm install`, build `npm run build`.
+- **Backend → Render**: Root Directory `backend`, build `npm install && npm run build`, start `npm start`, health check `/health`.
+- Set `WEB_ORIGINS` on the backend to the exact Vercel origin, and `NEXT_PUBLIC_SOCKET_URL` on the frontend to the Render origin.
+- TURN is required for reliable video in production.
+
+Full instructions: [docs/deployment.md](docs/deployment.md). Docker: `docker build -f backend/Dockerfile -t omgtv-signal .`

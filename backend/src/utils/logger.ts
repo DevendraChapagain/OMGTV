@@ -1,4 +1,4 @@
-import type { LogLevel } from "./config";
+import type { LogLevel } from "../config";
 
 const LEVEL_WEIGHT: Record<LogLevel, number> = {
   debug: 10,
