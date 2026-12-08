@@ -26,8 +26,8 @@ Environment variables (Project Settings → Environment Variables):
 
 ```dotenv
 NEXT_PUBLIC_SITE_URL=https://your-web-domain.example
-NEXT_PUBLIC_SOCKET_URL=https://your-backend.onrender.com
-NEXT_PUBLIC_API_URL=https://your-backend.onrender.com
+NEXT_PUBLIC_SOCKET_URL=https://omgtv-iacb.onrender.com
+NEXT_PUBLIC_API_URL=https://omgtv-iacb.onrender.com
 NEXT_PUBLIC_CONTACT_EMAIL=safety@your-domain.example
 NEXT_PUBLIC_ICE_TRANSPORT_POLICY=
 ```

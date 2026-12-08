@@ -117,7 +117,7 @@ Production does not use `.env` files: the backend reads Render environment varia
 
 \* Leave `NEXT_PUBLIC_SOCKET_URL` empty only when `/socket.io` and `/rtc-config` are reverse-proxied on the web origin. Only `NEXT_PUBLIC_*` values reach the browser - never put secrets there.
 
-Local development uses `http://localhost:4000`. In production set `NEXT_PUBLIC_SOCKET_URL` and `NEXT_PUBLIC_API_URL` to the Render origin, for example `https://YOUR-RENDER-BACKEND.onrender.com` (no trailing slash).
+Local development uses `http://localhost:4000`. In production set `NEXT_PUBLIC_SOCKET_URL` and `NEXT_PUBLIC_API_URL` to the Render origin, `https://omgtv-iacb.onrender.com` (no trailing slash).
 
 ### Backend (`backend/.env`, Render env vars)
 
@@ -219,8 +219,8 @@ The backend suite covers matching, filters, blocks, signaling isolation, chat an
 
   ```dotenv
   NEXT_PUBLIC_SITE_URL=https://omgtv-ten.vercel.app
-  NEXT_PUBLIC_SOCKET_URL=https://YOUR-RENDER-BACKEND.onrender.com
-  NEXT_PUBLIC_API_URL=https://YOUR-RENDER-BACKEND.onrender.com
+  NEXT_PUBLIC_SOCKET_URL=https://omgtv-iacb.onrender.com
+  NEXT_PUBLIC_API_URL=https://omgtv-iacb.onrender.com
   ```
 
 ### Backend → Render
@@ -235,7 +235,7 @@ The backend suite covers matching, filters, blocks, signaling isolation, chat an
 Verify the deployed backend:
 
 ```powershell
-Invoke-RestMethod https://YOUR-RENDER-BACKEND.onrender.com/health
+Invoke-RestMethod https://omgtv-iacb.onrender.com/health
 ```
 
 - `WEB_ORIGINS` must be the exact Vercel origin, and `NEXT_PUBLIC_SOCKET_URL` the Render origin.

@@ -3,15 +3,16 @@
 #
 # Build note: this service runs with NODE_ENV=production, which makes npm
 # skip devDependencies. The production bundle is built with esbuild (a
-# devDependency), so the build command installs dev dependencies explicitly.
+# backend devDependency), so the build command installs dev dependencies
+# explicitly and builds only the backend workspace.
 services:
   - type: web
     name: omgtv-backend
     runtime: node
-    rootDir: backend
+    rootDir: .
     plan: free
-    buildCommand: npm install --include=dev && npm run build
-    startCommand: npm start
+    buildCommand: npm ci --include=dev && npm run build:backend
+    startCommand: npm run start:backend
     healthCheckPath: /health
     autoDeploy: true
     envVars:
