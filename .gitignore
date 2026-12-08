@@ -10,10 +10,10 @@ dist/
 build/
 *.tsbuildinfo
 
-# env
+# env - never commit real environment files (backend/.env, frontend/.env.local,
+# .env.development, .env.production, ...). Templates are allowed.
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
 
 # logs

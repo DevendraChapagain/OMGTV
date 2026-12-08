@@ -1,22 +1,31 @@
 # Render blueprint for the OMGTV signaling backend.
 # Deploy from the repository root: https://render.com/docs/blueprint-spec
+#
+# Build note: this service runs with NODE_ENV=production, which makes npm
+# skip devDependencies. The production bundle is built with esbuild (a
+# devDependency), so the build command installs dev dependencies explicitly.
 services:
   - type: web
     name: omgtv-backend
     runtime: node
     rootDir: backend
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
+      # Match the Dockerfile and the engines field in package.json.
+      - key: NODE_VERSION
+        value: "22"
       - key: TRUST_PROXY
         value: "true"
+      # Exact browser origin(s) allowed by Express CORS and Socket.IO.
+      # Comma-separated. Add Vercel preview origins if you use them.
       - key: WEB_ORIGINS
-        sync: false
+        value: https://omgtv-ten.vercel.app
       - key: STUN_URLS
         value: stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478
       - key: TURN_URLS

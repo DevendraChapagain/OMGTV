@@ -8,7 +8,7 @@
  * on the same origin as the web app (/socket.io and /rtc-config).
  */
 
-const DEVELOPMENT_ORIGIN = "http://localhost:3001";
+const DEVELOPMENT_ORIGIN = "http://localhost:4000";
 
 function normalize(value: string | undefined): string {
   return value?.trim().replace(/\/+$/, "") ?? "";

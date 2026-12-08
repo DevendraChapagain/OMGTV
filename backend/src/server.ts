@@ -1,8 +1,11 @@
-import "dotenv/config";
-
 import { createApp } from "./app";
 import { loadConfig, type ServerConfig } from "./config";
+import { loadEnv } from "./load-env";
 import { createLogger } from "./utils/logger";
+
+// Load backend/.env (if present) before reading configuration. Existing
+// process.env values - Render, Docker, shell - always take precedence.
+loadEnv();
 
 function main(): void {
   let config: ServerConfig;

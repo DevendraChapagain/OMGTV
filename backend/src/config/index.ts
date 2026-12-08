@@ -78,7 +78,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   }
 
   const data = parsed.data;
-  const webOrigins = splitUrls(data.WEB_ORIGINS);
+  // Origins are compared exactly against the browser Origin header, which
+  // never has a trailing slash. Trim one if it was pasted from a URL bar.
+  const webOrigins = splitUrls(data.WEB_ORIGINS).map((origin) =>
+    origin.replace(/\/+$/, ""),
+  );
 
   if (webOrigins.length === 0) {
     throw new Error("WEB_ORIGINS must contain at least one origin");

@@ -4,6 +4,9 @@
   "private": true,
   "description": "Socket.IO signaling and matchmaking server for OMGTV",
   "main": "dist/index.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "node build.mjs",

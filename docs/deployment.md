@@ -9,12 +9,15 @@ The web app is static-friendly. The signaling server needs a long-lived Node pro
 
 `shared` is a workspace package consumed by both apps. The whole repository is checked out in both deployments; each app installs its own dependencies from its root directory.
 
+Both deployments target **Node.js 22 LTS**. The root and workspace `package.json` files declare `node >= 22`, `render.yaml` sets `NODE_VERSION=22`, and `backend/Dockerfile` uses `node:22-bookworm-slim`.
+
 ## 1. Frontend on Vercel
 
 | Setting | Value |
 | --- | --- |
 | Root Directory | `frontend` |
 | Framework Preset | Next.js |
+| Node.js Version | 22.x (Project Settings) |
 | Build Command | `npm run build` |
 | Install Command | `npm install` |
 | Output Directory | `.next` (default) |
@@ -33,6 +36,7 @@ NEXT_PUBLIC_ICE_TRANSPORT_POLICY=
 - Leave `NEXT_PUBLIC_SOCKET_URL` empty only if you reverse-proxy `/socket.io` and `/rtc-config` on the Vercel domain.
 - Never put backend secrets in `NEXT_PUBLIC_*` variables.
 - Do not run Socket.IO on Vercel: the backend must be the Render service.
+- Set the variables per Vercel environment (Production, Preview, Development) and redeploy after any change: `NEXT_PUBLIC_*` values are inlined during `next build`.
 
 ## 2. Backend on Render
 
@@ -41,12 +45,14 @@ Create a **Web Service** from the repository:
 | Setting | Value |
 | --- | --- |
 | Root Directory | `backend` |
-| Runtime | Node |
-| Build Command | `npm install && npm run build` |
+| Runtime | Node 22 (`NODE_VERSION=22`) |
+| Build Command | `npm install --include=dev && npm run build` |
 | Start Command | `npm start` |
 | Health Check Path | `/health` |
 
-The server binds `HOST` (default `0.0.0.0`) and `PORT` (Render injects `PORT`).
+The server binds `HOST` (default `0.0.0.0`) and `PORT` (Render injects it).
+
+No `.env` file is needed in production: the server only loads `backend/.env` if it exists (for local development), and process environment variables always take precedence.
 
 Environment variables:
 
@@ -58,6 +64,9 @@ STUN_URLS=stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478
 TURN_URLS=turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp,turns:turn.example.com:5349?transport=tcp
 TURN_SECRET=replace-with-a-long-random-secret
 MODERATION_TOKEN=replace-with-a-long-random-token
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=replace-with-service-role-key
+SUPABASE_REPORTS_TABLE=reports
 ```
 
 - `WEB_ORIGINS` is the CORS/Socket.IO allowlist. Include every frontend origin, comma-separated.

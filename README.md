@@ -42,7 +42,7 @@ omg-tv/
 
 ## Requirements
 
-- Node.js **20.19 or newer**
+- Node.js **22 LTS or newer** (Render and Vercel deploy on Node 22; `backend/Dockerfile` uses `node:22`)
 - npm (the repo uses npm workspaces and a single root `package-lock.json`)
 
 ## Installation
@@ -52,6 +52,8 @@ npm install
 Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env.local
 ```
+
+`backend/.env` is resolved relative to the backend package (not the shell working directory), so backend scripts work from the repo root or from `backend/`. Real `.env*` files are git-ignored; only `.env.example` templates are committed.
 
 Both apps depend on `shared` through `file:../shared`, so each can also be installed on its own:
 
@@ -72,6 +74,8 @@ npm run dev:backend    # signaling only
 - Backend: `http://localhost:4000` (`PORT` in `backend/.env`)
 - Health check: `http://localhost:4000/health`
 
+The backend loads `backend/.env` before reading configuration. Existing process variables (Render, Docker, your shell) always take precedence over the file. To test from a phone on the same network, point `NEXT_PUBLIC_SOCKET_URL`/`NEXT_PUBLIC_API_URL` at your machine's LAN IP and add that origin to `WEB_ORIGINS` and `allowedDevOrigins`.
+
 `NEXT_PUBLIC_SOCKET_URL` must point at the backend origin. If the frontend ends up on a different port than `WEB_ORIGINS` allows, add that origin to `backend/.env`.
 
 ### Other scripts
@@ -90,6 +94,17 @@ npm run start:backend
 
 ## Configuration
 
+### Environment files
+
+| File | Purpose | Committed |
+| --- | --- | --- |
+| `backend/.env` | Local backend overrides (copy from `.env.example`) | No |
+| `frontend/.env.local` | Local frontend overrides (copy from `.env.example`) | No |
+| `backend/.env.example` | Backend template and variable reference | Yes |
+| `frontend/.env.example` | Frontend template and variable reference | Yes |
+
+Production does not use `.env` files: the backend reads Render environment variables and the frontend reads Vercel environment variables. `NEXT_PUBLIC_*` values are inlined into the browser bundle at build time, so changing them requires a redeploy.
+
 ### Frontend (`frontend/.env.local`, Vercel env vars)
 
 | Variable | Required | Description |
@@ -101,6 +116,8 @@ npm run start:backend
 | `NEXT_PUBLIC_ICE_TRANSPORT_POLICY` | No | `relay` forces media through TURN. |
 
 \* Leave `NEXT_PUBLIC_SOCKET_URL` empty only when `/socket.io` and `/rtc-config` are reverse-proxied on the web origin. Only `NEXT_PUBLIC_*` values reach the browser - never put secrets there.
+
+Local development uses `http://localhost:4000`. In production set `NEXT_PUBLIC_SOCKET_URL` and `NEXT_PUBLIC_API_URL` to the Render origin, for example `https://YOUR-RENDER-BACKEND.onrender.com` (no trailing slash).
 
 ### Backend (`backend/.env`, Render env vars)
 
@@ -126,6 +143,10 @@ npm run start:backend
 | `SUPABASE_REPORTS_TABLE` | `reports` | Reports table name. |
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY`, `TURN_SECRET`, or `MODERATION_TOKEN` to the browser.
+
+`WEB_ORIGINS` is the single browser-origin allowlist for both Express CORS and Socket.IO (it replaces a separate `FRONTEND_URL` variable). In production set it to the deployed frontend origin, e.g. `https://omgtv-ten.vercel.app`.
+
+Supabase: the backend uses only the project URL and service-role key (server-side). There is no Supabase client in the frontend, and the service-role key must never be exposed through a `NEXT_PUBLIC_*` variable.
 
 ## Backend HTTP API
 
@@ -191,9 +212,33 @@ The backend suite covers matching, filters, blocks, signaling isolation, chat an
 
 ## Deployment
 
-- **Frontend → Vercel**: Root Directory `frontend`, framework Next.js, install `npm install`, build `npm run build`.
-- **Backend → Render**: Root Directory `backend`, build `npm install && npm run build`, start `npm start`, health check `/health`.
-- Set `WEB_ORIGINS` on the backend to the exact Vercel origin, and `NEXT_PUBLIC_SOCKET_URL` on the frontend to the Render origin.
-- TURN is required for reliable video in production.
+### Frontend → Vercel
+
+- Keep the existing Vercel project (live: <https://omgtv-ten.vercel.app/>). Root Directory `frontend`, framework Next.js, install `npm install`, build `npm run build`.
+- Set these for Production, Preview and Development as appropriate, then **redeploy** (values are inlined at build time):
+
+  ```dotenv
+  NEXT_PUBLIC_SITE_URL=https://omgtv-ten.vercel.app
+  NEXT_PUBLIC_SOCKET_URL=https://YOUR-RENDER-BACKEND.onrender.com
+  NEXT_PUBLIC_API_URL=https://YOUR-RENDER-BACKEND.onrender.com
+  ```
+
+### Backend → Render
+
+- Web Service from this repository. Root Directory `backend` (verified: `@omgtv/shared` resolves through `file:../shared` without the workspace root).
+- Runtime Node 22 (`NODE_VERSION=22` in `render.yaml`).
+- Build: `npm install --include=dev && npm run build` (esbuild is a devDependency).
+- Start: `npm start` (`node dist/index.js`).
+- Health check path: `/health`.
+- Environment: `NODE_ENV=production`, `WEB_ORIGINS=https://omgtv-ten.vercel.app`, `TRUST_PROXY=true`, plus Supabase, TURN and moderation values as needed. `render.yaml` marks secrets `sync: false` - set them in the Render dashboard, never in the file.
+
+Verify the deployed backend:
+
+```powershell
+Invoke-RestMethod https://YOUR-RENDER-BACKEND.onrender.com/health
+```
+
+- `WEB_ORIGINS` must be the exact Vercel origin, and `NEXT_PUBLIC_SOCKET_URL` the Render origin.
+- TURN is required for reliable video in production; configure `TURN_URLS` + `TURN_SECRET` (see [docs/coturn.md](docs/coturn.md)).
 
 Full instructions: [docs/deployment.md](docs/deployment.md). Docker: `docker build -f backend/Dockerfile -t omgtv-signal .`
